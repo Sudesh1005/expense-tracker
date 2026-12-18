@@ -11,7 +11,7 @@ const REFRESH_KEY = 'et.reminders.refreshed';
 const PING_EVERY_MS = 5 * 60 * 1000;
 const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000;
 
-export type ReminderInterval = 30 | 60 | 120;
+export type ReminderInterval = 1 | 30 | 60 | 120;
 
 export interface ReminderSettings {
   enabled: boolean;

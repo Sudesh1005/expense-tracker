@@ -17,7 +17,7 @@ binding = "SUBS"
 id = "__KV_ID__"
 
 [triggers]
-crons = ["*/30 * * * *"]
+crons = ["* * * * *"]
 
 [observability]
 enabled = true

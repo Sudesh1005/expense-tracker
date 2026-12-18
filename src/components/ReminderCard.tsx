@@ -12,6 +12,7 @@ import {
 } from '../reminders/reminders';
 
 const INTERVALS: [ReminderInterval, string][] = [
+  [1, 'Every 1 minute (for testing)'],
   [30, 'Every 30 minutes'],
   [60, 'Every 1 hour'],
   [120, 'Every 2 hours'],
@@ -133,10 +134,17 @@ export function ReminderCard() {
               </select>
             </label>
           </div>
-          <p className="muted small">
-            No notifications outside these hours. If you added an expense in the last 30 minutes, the next reminder
-            is skipped.
-          </p>
+          {settings.interval === 1 ? (
+            <p className="warn-note small">
+              Testing mode: a notification every minute within these hours. Switch back to 30 minutes or more after
+              checking.
+            </p>
+          ) : (
+            <p className="muted small">
+              No notifications outside these hours. If you added an expense in the last 30 minutes, the next
+              reminder is skipped.
+            </p>
+          )}
           {settings.enabled && (
             <button className="btn" disabled={busy} onClick={() => void run(async () => {
               await sendTestReminder();

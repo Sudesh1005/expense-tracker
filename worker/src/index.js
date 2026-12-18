@@ -1,11 +1,14 @@
 // Expense reminder service.
 // Stores one push subscription per device in KV (no expense data, only reminder settings)
-// and, every 30 minutes, sends "add your expenses" notifications to devices that are due.
+// and sends "add your expenses" notifications to devices that are due. The cron runs every
+// minute: devices on the 1-minute testing interval are kept in one FAST_KEY list (one read
+// per minute); everyone else is checked on the :00 and :30 runs.
 
 import { b64urlDecode, sendPush } from './webpush.js';
 
 const SMART_SKIP_MS = 30 * 60 * 1000; // no reminder if an expense was added in the last 30 min
-const INTERVALS = [30, 60, 120];
+const INTERVALS = [1, 30, 60, 120];
+const FAST_KEY = 'fast'; // records of devices on the 1-minute interval
 const PUSH_HOSTS = ['fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com', 'push.apple.com'];
 
 export default {
@@ -34,7 +37,7 @@ export default {
         case '/subscribe':
           return json(await subscribe(env, body), 200, cors);
         case '/unsubscribe':
-          await env.SUBS.delete(await keyFor(validEndpoint(body.endpoint)));
+          await removeDevice(env, await keyFor(validEndpoint(body.endpoint)));
           return json({ ok: true }, 200, cors);
         case '/ping':
           return json(await ping(env, body), 200, cors);
@@ -48,8 +51,11 @@ export default {
     }
   },
 
-  async scheduled(_event, env, ctx) {
-    ctx.waitUntil(runReminders(env, Date.now()));
+  async scheduled(event, env, ctx) {
+    const now = event.scheduledTime ?? Date.now();
+    const tasks = [runFast(env, now)];
+    if (new Date(now).getUTCMinutes() % 30 === 0) tasks.push(runReminders(env, now));
+    ctx.waitUntil(Promise.all(tasks));
   },
 };
 
@@ -122,7 +128,28 @@ async function subscribe(env, body) {
     l: prev?.l ?? 0,
   };
   await writeRecord(env, key, rec);
+  if (rec.i === 1 || prev?.i === 1) await updateFast(env, key, rec.i === 1 ? rec : null);
   return { ok: true };
+}
+
+async function readFast(env) {
+  const v = await env.SUBS.get(FAST_KEY);
+  return v ? JSON.parse(v) : {};
+}
+
+/** Adds, updates (rec) or removes (null) one device in the 1-minute list. */
+async function updateFast(env, key, rec) {
+  const fast = await readFast(env);
+  if (rec) fast[key] = rec;
+  else if (key in fast) delete fast[key];
+  else return;
+  await env.SUBS.put(FAST_KEY, JSON.stringify(fast));
+}
+
+async function removeDevice(env, key) {
+  const prev = await readRecord(env, key);
+  await env.SUBS.delete(key);
+  if (prev?.i === 1) await updateFast(env, key, null);
 }
 
 async function readRecord(env, key) {
@@ -142,6 +169,7 @@ async function ping(env, body) {
   if (!rec) return { ok: false, subscribed: false };
   rec.l = Date.now();
   await writeRecord(env, key, rec);
+  if (rec.i === 1) await updateFast(env, key, rec);
   return { ok: true };
 }
 
@@ -172,12 +200,12 @@ async function test(env, body) {
     vapidFrom(env),
     300,
   );
-  if (status === 404 || status === 410) await env.SUBS.delete(key);
+  if (status === 404 || status === 410) await removeDevice(env, key);
   return { ok: status >= 200 && status < 300, status };
 }
 
-/** Local minute of the day in `tz`, rounded to the nearest 30-minute slot. */
-function localSlot(now, tz) {
+/** Local minute of the day in `tz`. */
+function localMinute(now, tz) {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: tz,
     hour: '2-digit',
@@ -186,15 +214,22 @@ function localSlot(now, tz) {
   }).formatToParts(new Date(now));
   const h = Number(parts.find((p) => p.type === 'hour').value);
   const m = Number(parts.find((p) => p.type === 'minute').value);
-  return (Math.round((h * 60 + m) / 30) * 30) % 1440;
+  return h * 60 + m;
 }
 
+const inWindow = (min, start, end) => (start <= end ? min >= start && min <= end : min >= start || min <= end);
+
 export function isDue(rec, now) {
-  if (rec.l && now - rec.l < SMART_SKIP_MS) return false;
-  const slot = localSlot(now, rec.z);
   const { a: start, b: end, i: interval } = rec;
-  const inWindow = start <= end ? slot >= start && slot <= end : slot >= start || slot <= end;
-  if (!inWindow) return false;
+  if (interval === 1) {
+    // Testing interval: every minute within active hours; smart skip is one minute.
+    if (rec.l && now - rec.l < 60 * 1000) return false;
+    return inWindow(localMinute(now, rec.z), start, end);
+  }
+  if (rec.l && now - rec.l < SMART_SKIP_MS) return false;
+  // Rounded to the nearest 30-minute slot, so a cron that runs a few seconds late still counts.
+  const slot = (Math.round(localMinute(now, rec.z) / 30) * 30) % 1440;
+  if (!inWindow(slot, start, end)) return false;
   const sinceStart = (slot - start + 1440) % 1440;
   // The first reminder comes one interval after the start of active hours.
   return sinceStart > 0 && sinceStart % interval === 0;
@@ -209,18 +244,33 @@ async function runReminders(env, now) {
     const page = await env.SUBS.list({ prefix: 'sub:', cursor });
     for (const k of page.keys) {
       const rec = k.metadata ?? (await readRecord(env, k.name));
-      if (rec && isDue(rec, now)) due.push({ key: k.name, rec });
+      if (rec && rec.i !== 1 && isDue(rec, now)) due.push({ key: k.name, rec });
     }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
 
   // Free plan allows 50 outgoing requests per run, so send to at most 45 devices per slot.
   const batch = due.slice(0, 45);
-  const results = await Promise.allSettled(batch.map((d) => sendPush(d.rec.s, payload, vapid)));
-  await Promise.all(
-    results.map((r, i) =>
-      r.status === 'fulfilled' && (r.value === 404 || r.value === 410) ? env.SUBS.delete(batch[i].key) : null,
-    ),
-  );
+  await sendAll(env, batch, payload, vapid, 1800);
   console.log(`reminders: ${due.length} due, ${batch.length} sent`);
+}
+
+async function sendAll(env, batch, payload, vapid, ttl) {
+  const results = await Promise.allSettled(batch.map((d) => sendPush(d.rec.s, payload, vapid, ttl)));
+  for (let i = 0; i < results.length; i++) {
+    const r = results[i];
+    if (r.status === 'fulfilled' && (r.value === 404 || r.value === 410)) await removeDevice(env, batch[i].key);
+  }
+}
+
+async function runFast(env, now) {
+  const fast = await readFast(env);
+  const due = Object.entries(fast)
+    .filter(([, rec]) => isDue(rec, now))
+    .map(([key, rec]) => ({ key, rec }))
+    .slice(0, 5);
+  if (!due.length) return;
+  const payload = reminderPayload(env, 'Test reminder (every 1 minute). Tap to add an expense.');
+  await sendAll(env, due, payload, vapidFrom(env), 60);
+  console.log(`fast reminders: ${due.length} sent`);
 }
