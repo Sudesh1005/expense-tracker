@@ -12,13 +12,11 @@ export function Dashboard({
   onEdit,
   onSeeAll,
   onEditIncome,
-  onAddIncome,
 }: {
   month: string;
   onEdit: (e: Expense) => void;
   onSeeAll: () => void;
   onEditIncome: (i: Income) => void;
-  onAddIncome: () => void;
 }) {
   const expenses = useMonthExpenses(month);
   const incomes = useMonthIncomes(month);
@@ -66,7 +64,7 @@ export function Dashboard({
 
       {showCalendar && <CalendarSheet initialMonth={month} onClose={() => setShowCalendar(false)} onEdit={onEdit} onEditIncome={onEditIncome} />}
 
-      <IncomeCard incomes={incomes} spent={total} onAdd={onAddIncome} />
+      <IncomeCard incomes={incomes} spent={total} />
 
       <BudgetCard month={month} budget={budget} total={total} />
 
@@ -98,16 +96,13 @@ export function Dashboard({
   );
 }
 
-function IncomeCard({ incomes, spent, onAdd }: { incomes: Income[]; spent: number; onAdd: () => void }) {
+function IncomeCard({ incomes, spent }: { incomes: Income[]; spent: number }) {
   const income = incomes.reduce((s, i) => s + i.amount, 0);
   const balance = income - spent;
   return (
     <section className="card flush">
       <div className="card-head">
         <h3>Income &amp; balance</h3>
-        <button className="link" onClick={onAdd}>
-          + Add income
-        </button>
       </div>
       <div className="money-grid">
         <div>

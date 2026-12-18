@@ -144,7 +144,6 @@ function Shell({
             onEdit={edit}
             onSeeAll={() => setTab('list')}
             onEditIncome={(i) => setSheet({ expense: null, income: i })}
-            onAddIncome={() => setSheet({ expense: null, kind: 'income' })}
           />
         )}
         {tab === 'list' && (
