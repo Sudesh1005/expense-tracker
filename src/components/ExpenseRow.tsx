@@ -22,10 +22,12 @@ export function ExpenseRow({
       </span>
       <span className="expense-main">
         <span className="expense-title">{expense.note || cat.name}</span>
-        <span className="muted small">
-          {cat.name}
-          {showDate && ` · ${dateLabel(expense.date)}`}
-        </span>
+        {/* Title is the note when there is one, else the category; avoid repeating the category below it. */}
+        {(expense.note || showDate) && (
+          <span className="muted small">
+            {[expense.note ? cat.name : null, showDate ? dateLabel(expense.date) : null].filter(Boolean).join(' · ')}
+          </span>
+        )}
       </span>
       <span className="expense-amount">{formatMoney(expense.amount)}</span>
     </button>

@@ -235,6 +235,20 @@ input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px 
 
 @keyframes fade { from { opacity: 0; } }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
+@keyframes down { from { transform: translateY(-40px); opacity: 0; } }
+
+/* Add/Edit expense: anchored to the top on every device, so the amount stays above the mobile keyboard */
+.backdrop.top { align-items: flex-start; }
+.backdrop.top .sheet {
+  border-radius: 0 0 22px 22px; padding-top: calc(18px + env(safe-area-inset-top));
+  padding-bottom: 18px; animation-name: down;
+}
+@media (min-width: 640px) {
+  .backdrop.top { padding-top: 24px; }
+  .backdrop.top .sheet { border-radius: 22px; padding-top: 18px; }
+}
+select.placeholder { color: var(--muted); }
+select option { color: var(--text); }
 
 /* ---------- reports ---------- */
 .donut-wrap { display: grid; gap: 16px; justify-items: center; }
