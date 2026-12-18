@@ -162,7 +162,13 @@ input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px 
 
 .hero { background: linear-gradient(135deg, #ea580c, #c2410c); color: #fff; border: none; }
 .hero .muted { color: rgb(255 255 255 / 0.8); }
-.hero-amount { font-size: 2.2rem; font-weight: 750; margin: 4px 0 10px; letter-spacing: -0.02em; }
+.hero-top { display: flex; justify-content: space-between; align-items: center; margin: -4px -4px 0 0; }
+.hero-cal {
+  width: 38px; height: 38px; border-radius: 12px; border: none; display: grid; place-items: center;
+  background: rgb(255 255 255 / 0.18); color: #fff;
+}
+.hero-cal:hover { background: rgb(255 255 255 / 0.28); }
+.hero-amount { font-size: 2.2rem; font-weight: 750; margin: 0 0 10px; letter-spacing: -0.02em; }
 .hero-meta { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 0.85rem; }
 .hero-meta > span:first-child { opacity: 0.9; }
 .hero-today { background: rgb(255 255 255 / 0.18); padding: 5px 12px; border-radius: 999px; }
@@ -297,4 +303,28 @@ select option { color: var(--text); }
 .del-num {
   width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
   background: var(--primary-soft); color: var(--primary-text); font-size: 0.8rem;
+}
+
+/* ---------- spending calendar ---------- */
+.month-picker.compact { margin: 0; gap: 4px; justify-content: flex-start; }
+.month-picker.compact span { min-width: 0; padding: 0 6px; }
+.cal-total { color: var(--text); font-size: 1rem; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-weekday { text-align: center; font-size: 0.7rem; font-weight: 600; color: var(--muted); padding-bottom: 2px; }
+.cal-day {
+  aspect-ratio: 1 / 1.05; min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--card);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 5px 1px 0;
+}
+.cal-day.today { border: 2px solid var(--primary); }
+.cal-day.selected { outline: 2px solid var(--text); outline-offset: 1px; }
+.cal-day.future { opacity: 0.4; }
+.cal-num { font-size: 0.78rem; font-weight: 600; }
+.cal-amt { font-size: 0.66rem; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; max-width: 100%; overflow: hidden; }
+.cal-detail { border-top: 1px solid var(--border); padding-top: 10px; display: grid; gap: 4px; }
+.cal-detail p { margin: 0; }
+.cal-list { margin: 0 -18px; }
+.cal-list .expense-row:first-child { border-top: none; }
+@media (min-width: 640px) {
+  .cal-num { font-size: 0.85rem; }
+  .cal-amt { font-size: 0.75rem; }
 }
