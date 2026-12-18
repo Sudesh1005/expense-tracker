@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { UserInfo } from '../auth/google';
+import { DeleteAllDialog } from '../components/DeleteAllDialog';
 import { commitCsvImport, previewCsvImport, type ImportPreview } from '../db/importCsv';
-import { db } from '../db/localDb';
 import { deleteCategory, saveCategory } from '../db/repo';
 import { useCategories, useSyncStatus } from '../hooks/useData';
+import { downloadExpensesCsv } from '../lib/backup';
 import { errMsg } from '../lib/errors';
 import { formatMoney, timeAgo } from '../lib/format';
 import { canInstall, onInstallChange, promptInstall } from '../lib/install';
@@ -15,10 +16,11 @@ export function Settings({
   onDisconnect,
 }: {
   user: UserInfo;
-  onReconnect: () => void;
+  onReconnect: () => Promise<void>;
   onDisconnect: () => void;
 }) {
   const sync = useSyncStatus();
+  const [deleting, setDeleting] = useState(false);
   const [installable, setInstallable] = useState(canInstall());
   useEffect(() => onInstallChange(() => setInstallable(canInstall())), []);
 
@@ -53,7 +55,7 @@ export function Settings({
         </p>
         <div className="btn-row">
           {sync.state === 'needs-auth' ? (
-            <button className="btn primary" onClick={onReconnect}>
+            <button className="btn primary" onClick={() => void onReconnect()}>
               Reconnect Google
             </button>
           ) : (
@@ -72,7 +74,7 @@ export function Settings({
           CSV columns: <code>Date,Category,Amount,Note</code>. Import accepts files made by Export CSV.
         </p>
         <div className="btn-row">
-          <button className="btn" onClick={exportCsv}>
+          <button className="btn" onClick={() => void downloadExpensesCsv()}>
             Export CSV
           </button>
           <CsvImportButton />
@@ -83,6 +85,18 @@ export function Settings({
           )}
         </div>
       </section>
+
+      <section className="card danger-zone">
+        <h3>Danger zone</h3>
+        <p className="muted small">
+          Permanently delete all your expenses, categories and budgets from Google Drive and every device. You will
+          be asked to download a copy first.
+        </p>
+        <button className="btn danger" onClick={() => setDeleting(true)}>
+          Delete all data
+        </button>
+      </section>
+      {deleting && <DeleteAllDialog onClose={() => setDeleting(false)} onReconnect={onReconnect} />}
 
       <section className="card">
         <h3>Disconnect</h3>
@@ -279,21 +293,4 @@ function CsvImportButton() {
       )}
     </>
   );
-}
-
-async function exportCsv() {
-  const [expenses, categories] = await Promise.all([db.expenses.toArray(), db.categories.toArray()]);
-  const catName = new Map(categories.map((c) => [c.id, c.name]));
-  const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const rows = expenses
-    .filter((e) => !e.deleted)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((e) => [e.date, esc(catName.get(e.categoryId) ?? 'Uncategorized'), e.amount.toFixed(2), esc(e.note)].join(','));
-  const csv = ['Date,Category,Amount,Note', ...rows].join('\n');
-  const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `expenses-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
 }

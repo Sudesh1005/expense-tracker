@@ -73,9 +73,19 @@ const DEFAULT_CATEGORIES: Pick<Category, 'id' | 'name' | 'icon' | 'color'>[] = [
   { id: 'cat-other', name: 'Other', icon: '📦', color: '#64748b' },
 ];
 
+export const defaultCategories = (): Category[] =>
+  DEFAULT_CATEGORIES.map((c) => ({ ...c, updatedAt: 0, deleted: false }));
+
 export async function seedDefaultsIfEmpty(): Promise<void> {
   if ((await db.categories.count()) > 0) return;
-  await db.categories.bulkPut(DEFAULT_CATEGORIES.map((c) => ({ ...c, updatedAt: 0, deleted: false })));
+  await db.categories.bulkPut(defaultCategories());
+}
+
+/** Clears expenses, categories and budgets (keeps meta such as the signed-in user and Drive file id). */
+export async function clearRecords(): Promise<void> {
+  await db.transaction('rw', db.expenses, db.categories, db.budgets, async () => {
+    await Promise.all([db.expenses.clear(), db.categories.clear(), db.budgets.clear()]);
+  });
 }
 
 export async function clearAllLocalData(): Promise<void> {

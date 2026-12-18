@@ -1,12 +1,27 @@
 import { getValidToken } from '../auth/google';
 import { createDataFile, findDataFile, readDataFile, updateDataFile } from '../drive/driveApi';
-import { db, getMeta, setMeta, type Budget, type Category, type Expense } from '../db/localDb';
+import {
+  clearRecords,
+  db,
+  defaultCategories,
+  getMeta,
+  setMeta,
+  type Budget,
+  type Category,
+  type Expense,
+} from '../db/localDb';
 import { AuthRequiredError, DriveError, errMsg } from '../lib/errors';
 
 /** Shape of the JSON file stored in the user's Google Drive (appDataFolder). */
 export interface DataFile {
   schemaVersion: 1;
   updatedAt: number;
+  /**
+   * Changes when the user deletes all data. A device whose last-seen datasetId differs from the
+   * file's knows the data was wiped elsewhere, and clears its local copy instead of merging it
+   * back (which would resurrect the deleted data).
+   */
+  datasetId?: string;
   expenses: Expense[];
   categories: Category[];
   budgets: Budget[];
@@ -82,6 +97,7 @@ function parseDataFile(raw: unknown): DataFile {
   return {
     schemaVersion: 1,
     updatedAt: Number(o.updatedAt) || 0,
+    datasetId: typeof o.datasetId === 'string' ? o.datasetId : undefined,
     expenses: Array.isArray(o.expenses) ? o.expenses : [],
     categories: Array.isArray(o.categories) ? o.categories : [],
     budgets: Array.isArray(o.budgets) ? o.budgets : [],
@@ -158,7 +174,15 @@ async function doSync(): Promise<void> {
       if (fileId) remote = parseDataFile(await readDataFile(fileId));
     }
 
-    // 2. merge local + remote
+    // 2. dataset check: was everything deleted from another device?
+    const localDatasetId = await getMeta<string>('datasetId');
+    if (remote?.datasetId && localDatasetId && remote.datasetId !== localDatasetId) {
+      await clearRecords(); // unsynced local edits are dropped too: the user deleted everything
+    }
+    const datasetId = remote?.datasetId ?? localDatasetId ?? crypto.randomUUID();
+    const datasetChanged = remote?.datasetId !== datasetId; // legacy file without an id, or a new file
+
+    // 3. merge local + remote
     const local: DataFile = {
       schemaVersion: 1,
       updatedAt: Date.now(),
@@ -172,19 +196,21 @@ async function doSync(): Promise<void> {
     const merged: DataFile = {
       schemaVersion: 1,
       updatedAt: Date.now(),
+      datasetId,
       expenses: e.merged,
       categories: c.merged,
       budgets: b.merged,
     };
 
-    // 3. pull: remote changes into IndexedDB
+    // 4. pull: remote changes into IndexedDB
     if (remote) await applyToLocal(merged);
 
-    // 4. push: upload if Drive is missing anything
+    // 5. push: upload if Drive is missing anything
     if (!fileId) fileId = await createDataFile(merged);
-    else if (e.remoteStale || c.remoteStale || b.remoteStale) await updateDataFile(fileId, merged);
+    else if (e.remoteStale || c.remoteStale || b.remoteStale || datasetChanged) await updateDataFile(fileId, merged);
 
     await setMeta('driveFileId', fileId);
+    await setMeta('datasetId', datasetId);
     await setMeta('syncedSeq', startSeq);
     const lastSyncedAt = Date.now();
     await setMeta('lastSyncedAt', lastSyncedAt);
@@ -197,6 +223,63 @@ async function doSync(): Promise<void> {
     if (err instanceof AuthRequiredError) setStatus({ state: 'needs-auth', pending: pendingNow });
     else if (err instanceof TypeError || !navigator.onLine) setStatus({ state: 'offline', pending: pendingNow });
     else setStatus({ state: 'error', error: errMsg(err), pending: pendingNow });
+  }
+}
+
+/**
+ * Permanently deletes all data: replaces the Drive file with an empty dataset (default categories only)
+ * under a new datasetId, then clears this device. Other devices wipe themselves on their next sync.
+ * Runs exclusively with sync so an in-flight sync cannot re-upload the old data afterwards.
+ */
+export async function deleteAllData(): Promise<void> {
+  clearTimeout(timer);
+  while (running) await running.catch(() => {});
+
+  const job = (async () => {
+    if (!navigator.onLine) throw new Error('You are offline. Connect to the internet to delete your data.');
+    if (!getValidToken()) throw new AuthRequiredError('Google session expired. Reconnect and try again.');
+
+    const datasetId = crypto.randomUUID();
+    const empty: DataFile = {
+      schemaVersion: 1,
+      updatedAt: Date.now(),
+      datasetId,
+      expenses: [],
+      categories: defaultCategories(),
+      budgets: [],
+    };
+    let fileId = (await getMeta<string>('driveFileId')) ?? (await findDataFile()) ?? undefined;
+    try {
+      if (fileId) await updateDataFile(fileId, empty);
+    } catch (err) {
+      if (!(err instanceof DriveError && err.status === 404)) throw err;
+      fileId = undefined;
+    }
+    if (!fileId) fileId = await createDataFile(empty);
+
+    await clearRecords();
+    await db.categories.bulkPut(empty.categories);
+    const seq = (await getMeta<number>('localSeq')) ?? 0;
+    await setMeta('syncedSeq', seq);
+    await setMeta('driveFileId', fileId);
+    await setMeta('datasetId', datasetId);
+    const lastSyncedAt = Date.now();
+    await setMeta('lastSyncedAt', lastSyncedAt);
+    setStatus({ state: 'idle', pending: false, error: undefined, lastSyncedAt });
+  })();
+
+  running = job.then(
+    () => undefined,
+    () => undefined,
+  );
+  try {
+    await job;
+  } finally {
+    running = null;
+    if (again) {
+      again = false;
+      void syncNow();
+    }
   }
 }
 

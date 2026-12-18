@@ -89,7 +89,7 @@ function Shell({
   onDisconnect,
 }: {
   user: UserInfo;
-  onReconnect: () => void;
+  onReconnect: () => Promise<void>;
   onDisconnect: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('home');
@@ -105,13 +105,13 @@ function Shell({
     <div className="app">
       <header className="topbar">
         <h1>{titles[tab]}</h1>
-        <SyncBadge onReconnect={onReconnect} />
+        <SyncBadge onReconnect={() => void onReconnect()} />
       </header>
 
       {sync.state === 'needs-auth' && (
         <div className="banner">
           <span>Google session expired. Your changes are saved on this device.</span>
-          <button className="btn small primary" onClick={onReconnect}>
+          <button className="btn small primary" onClick={() => void onReconnect()}>
             Reconnect
           </button>
         </div>

@@ -264,3 +264,18 @@ input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px 
 .import-summary { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .import-errors { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 .sheet > p { margin: 0; }
+
+/* ---------- delete all ---------- */
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn.danger:disabled { opacity: 0.4; }
+.danger-zone { border-color: color-mix(in srgb, var(--bad) 35%, var(--border)); }
+.danger-zone h3 { color: var(--bad); }
+.sheet .alert { margin: 0; }
+.del-step { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.del-step.locked { opacity: 0.55; }
+.del-step p { margin: 0; }
+.del-step-head { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.del-num {
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--primary-soft); color: var(--primary); font-size: 0.8rem;
+}
