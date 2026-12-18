@@ -7,11 +7,14 @@ export function ExpenseRow({
   expense,
   category,
   showDate = true,
+  signed = false,
   onClick,
 }: {
   expense: Expense;
   category?: Category;
   showDate?: boolean;
+  /** Show the amount as "−₹…" in red (used where expenses and income are listed together). */
+  signed?: boolean;
   onClick: () => void;
 }) {
   const cat = category ?? FALLBACK;
@@ -29,7 +32,10 @@ export function ExpenseRow({
           </span>
         )}
       </span>
-      <span className="expense-amount">{formatMoney(expense.amount)}</span>
+      <span className={'expense-amount' + (signed ? ' expense-signed' : '')}>
+        {signed ? '−' : ''}
+        {formatMoney(expense.amount)}
+      </span>
     </button>
   );
 }

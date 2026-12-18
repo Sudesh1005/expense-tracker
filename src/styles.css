@@ -383,3 +383,11 @@ select option { color: var(--text); }
   flex: 1 1 0; width: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center;
   justify-content: center; line-height: 1.05;
 }
+
+/* History: expenses red with −, income green with + */
+.expense-signed, .history-totals .exp, .day-sums .exp { color: var(--bad); }
+.history-totals .inc, .day-sums .inc { color: var(--ok); }
+.history-totals { display: flex; gap: 16px; flex-wrap: wrap; }
+.day-sums { display: flex; gap: 10px; font-weight: 600; font-size: 0.88rem; }
+.history-seg { grid-template-columns: repeat(3, 1fr); }
+.seg button.active.all { color: var(--text); }

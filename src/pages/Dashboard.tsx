@@ -31,9 +31,12 @@ export function Dashboard({
   const today = todayISO();
   const spentToday = expenses.filter((e) => e.date === today).reduce((s, e) => s + e.amount, 0);
 
-  const recent = [...expenses]
-    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
-    .slice(0, 5);
+  // Expenses and income together, newest first.
+  const history = [
+    ...expenses.map((e) => ({ kind: 'expense' as const, item: e })),
+    ...incomes.map((i) => ({ kind: 'income' as const, item: i })),
+  ].sort((a, b) => b.item.date.localeCompare(a.item.date) || b.item.createdAt - a.item.createdAt);
+  const recent = history.slice(0, 10);
 
   return (
     <div className="stack">
@@ -63,42 +66,41 @@ export function Dashboard({
 
       {showCalendar && <CalendarSheet initialMonth={month} onClose={() => setShowCalendar(false)} onEdit={onEdit} onEditIncome={onEditIncome} />}
 
-      <IncomeCard incomes={incomes} spent={total} onAdd={onAddIncome} onEdit={onEditIncome} />
+      <IncomeCard incomes={incomes} spent={total} onAdd={onAddIncome} />
 
       <BudgetCard month={month} budget={budget} total={total} />
 
       <section className="card flush">
         <div className="card-head">
-          <h3>Recent</h3>
-          {expenses.length > 5 && (
+          <h3>History</h3>
+          {history.length > 10 && (
             <button className="link" onClick={onSeeAll}>
               See all
             </button>
           )}
         </div>
-        {recent.length === 0 && <p className="muted pad">No expenses yet. Tap + to add one.</p>}
-        {recent.map((e) => (
-          <ExpenseRow key={e.id} expense={e} category={catMap.get(e.categoryId)} onClick={() => onEdit(e)} />
-        ))}
+        {recent.length === 0 && <p className="muted pad">Nothing added this month. Tap + to add.</p>}
+        {recent.map((h) =>
+          h.kind === 'income' ? (
+            <IncomeRow key={h.item.id} income={h.item} onClick={() => onEditIncome(h.item)} />
+          ) : (
+            <ExpenseRow
+              key={h.item.id}
+              expense={h.item}
+              category={catMap.get(h.item.categoryId)}
+              signed
+              onClick={() => onEdit(h.item)}
+            />
+          ),
+        )}
       </section>
     </div>
   );
 }
 
-function IncomeCard({
-  incomes,
-  spent,
-  onAdd,
-  onEdit,
-}: {
-  incomes: Income[];
-  spent: number;
-  onAdd: () => void;
-  onEdit: (i: Income) => void;
-}) {
+function IncomeCard({ incomes, spent, onAdd }: { incomes: Income[]; spent: number; onAdd: () => void }) {
   const income = incomes.reduce((s, i) => s + i.amount, 0);
   const balance = income - spent;
-  const sorted = [...incomes].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
   return (
     <section className="card flush">
       <div className="card-head">
@@ -121,11 +123,6 @@ function IncomeCard({
           <strong className={balance < 0 ? 'bad' : 'ok'}>{formatMoney(Math.abs(balance))}</strong>
         </div>
       </div>
-      {sorted.length === 0 ? (
-        <p className="muted small pad">No income added this month.</p>
-      ) : (
-        sorted.map((i) => <IncomeRow key={i.id} income={i} onClick={() => onEdit(i)} />)
-      )}
     </section>
   );
 }

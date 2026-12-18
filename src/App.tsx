@@ -118,7 +118,7 @@ function Shell({
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
   }, []);
 
-  const titles: Record<Tab, string> = { home: 'Overview', list: 'Expenses', reports: 'Reports', settings: 'Settings' };
+  const titles: Record<Tab, string> = { home: 'Overview', list: 'History', reports: 'Reports', settings: 'Settings' };
 
   return (
     <div className="app">
@@ -147,7 +147,9 @@ function Shell({
             onAddIncome={() => setSheet({ expense: null, kind: 'income' })}
           />
         )}
-        {tab === 'list' && <ExpenseList month={month} onEdit={edit} />}
+        {tab === 'list' && (
+          <ExpenseList month={month} onEdit={edit} onEditIncome={(i) => setSheet({ expense: null, income: i })} />
+        )}
         {tab === 'reports' && <Reports month={month} />}
         {tab === 'settings' && <Settings user={user} onReconnect={onReconnect} onDisconnect={onDisconnect} />}
       </main>
@@ -162,7 +164,7 @@ function Shell({
         {(
           [
             ['home', '🏠', 'Home'],
-            ['list', '🧾', 'Expenses'],
+            ['list', '🧾', 'History'],
             ['reports', '📊', 'Reports'],
             ['settings', '⚙️', 'Settings'],
           ] as const
