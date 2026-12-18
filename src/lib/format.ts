@@ -1,4 +1,5 @@
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+// Whole rupees on screen (₹1,234); stored amounts and CSV keep paise.
+const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 0 });
 const moneyShort = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
