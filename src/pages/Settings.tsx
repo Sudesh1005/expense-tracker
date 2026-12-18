@@ -232,7 +232,7 @@ function CsvImportButton() {
         <div className="backdrop" onClick={() => setDone(null)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <h2>Import complete</h2>
-            <p>✅ {done} expenses imported. They will sync to Google Drive in a few seconds.</p>
+            <p>✅ {done} {done === 1 ? 'entry' : 'entries'} imported. They will sync to Google Drive in a few seconds.</p>
             <button className="btn primary" onClick={() => setDone(null)}>
               OK
             </button>
