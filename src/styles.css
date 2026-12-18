@@ -391,3 +391,13 @@ select option { color: var(--text); }
 .day-sums { display: flex; gap: 10px; font-weight: 600; font-size: 0.88rem; }
 .history-seg { grid-template-columns: repeat(3, 1fr); }
 .seg button.active.all { color: var(--text); }
+
+/* Home cards tinted with the orange theme (Income & balance, Budget, History) */
+.card.themed {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 10%, var(--card)), color-mix(in srgb, var(--primary) 4%, var(--card)));
+  border-color: color-mix(in srgb, var(--primary) 24%, var(--border));
+}
+.card.themed .expense-row { border-top-color: color-mix(in srgb, var(--primary) 16%, var(--border)); }
+.card.themed .expense-row:hover { background: color-mix(in srgb, var(--primary) 12%, var(--card)); }
+.card.themed .progress { background: color-mix(in srgb, var(--primary) 14%, var(--card)); }
+.card.themed input { background: var(--card); }

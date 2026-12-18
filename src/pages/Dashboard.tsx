@@ -68,7 +68,7 @@ export function Dashboard({
 
       <BudgetCard month={month} budget={budget} total={total} />
 
-      <section className="card flush">
+      <section className="card flush themed">
         <div className="card-head">
           <h3>History</h3>
           {history.length > 10 && (
@@ -100,7 +100,7 @@ function IncomeCard({ incomes, spent }: { incomes: Income[]; spent: number }) {
   const income = incomes.reduce((s, i) => s + i.amount, 0);
   const balance = income - spent;
   return (
-    <section className="card flush">
+    <section className="card flush themed">
       <div className="card-head">
         <h3>Income &amp; balance</h3>
       </div>
@@ -134,7 +134,7 @@ function BudgetCard({ month, budget, total }: { month: string; budget: number | 
 
   if (editing) {
     return (
-      <form className="card budget-form" onSubmit={save}>
+      <form className="card budget-form themed" onSubmit={save}>
         <h3>Monthly budget</h3>
         <div className="row-2">
           <input
@@ -153,7 +153,7 @@ function BudgetCard({ month, budget, total }: { month: string; budget: number | 
 
   if (budget === null) {
     return (
-      <button className="card budget-empty" onClick={() => (setValue(''), setEditing(true))}>
+      <button className="card budget-empty themed" onClick={() => (setValue(''), setEditing(true))}>
         🎯 Set a budget for this month
       </button>
     );
@@ -163,7 +163,7 @@ function BudgetCard({ month, budget, total }: { month: string; budget: number | 
   const left = budget - total;
   const level = pct >= 100 ? 'bad' : pct >= 80 ? 'warn' : 'ok';
   return (
-    <section className="card">
+    <section className="card themed">
       <div className="card-head">
         <h3>Budget</h3>
         <button className="link" onClick={() => (setValue(String(budget)), setEditing(true))}>
