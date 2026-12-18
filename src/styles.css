@@ -163,7 +163,10 @@ input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px 
 .hero { background: linear-gradient(135deg, #ea580c, #c2410c); color: #fff; border: none; }
 .hero .muted { color: rgb(255 255 255 / 0.8); }
 .hero-amount { font-size: 2.2rem; font-weight: 750; margin: 4px 0 10px; letter-spacing: -0.02em; }
-.hero-meta { display: flex; gap: 16px; font-size: 0.85rem; opacity: 0.9; }
+.hero-meta { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 0.85rem; }
+.hero-meta > span:first-child { opacity: 0.9; }
+.hero-today { background: rgb(255 255 255 / 0.18); padding: 5px 12px; border-radius: 999px; }
+.hero-today strong { font-weight: 700; }
 
 .budget-empty { width: 100%; text-align: center; font-weight: 600; color: var(--primary-text); border-style: dashed; }
 .budget-form .row-2 { grid-template-columns: 1fr auto; }

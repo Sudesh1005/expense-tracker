@@ -3,7 +3,7 @@ import { ExpenseRow } from '../components/ExpenseRow';
 import type { Expense } from '../db/localDb';
 import { setBudget } from '../db/repo';
 import { useBudget, useCategoryMap, useMonthExpenses } from '../hooks/useData';
-import { formatMoney } from '../lib/format';
+import { currentMonth, formatMoney, todayISO } from '../lib/format';
 
 export function Dashboard({
   month,
@@ -19,6 +19,9 @@ export function Dashboard({
   const budget = useBudget(month);
 
   const total = expenses.reduce((s, e) => s + e.amount, 0);
+  const isCurrentMonth = month === currentMonth();
+  const today = todayISO();
+  const spentToday = expenses.filter((e) => e.date === today).reduce((s, e) => s + e.amount, 0);
 
   const recent = [...expenses]
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
@@ -33,6 +36,11 @@ export function Dashboard({
           <span>
             {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
           </span>
+          {isCurrentMonth && (
+            <span className="hero-today">
+              Spent today <strong>{formatMoney(spentToday)}</strong>
+            </span>
+          )}
         </div>
       </section>
 
