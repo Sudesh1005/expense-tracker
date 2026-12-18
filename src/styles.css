@@ -412,3 +412,19 @@ select option { color: var(--text); }
     .card.themed .progress { background: #3a261c; }
   }
 }
+/* Dark mode: a stronger orange tint so the themed cards are clearly orange on a dark page. */
+@media (prefers-color-scheme: dark) {
+  .card.themed {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 26%, var(--card)), color-mix(in srgb, var(--primary) 14%, var(--card)));
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  }
+  .card.themed .expense-row { border-top-color: color-mix(in srgb, var(--primary) 28%, var(--border)); }
+  .card.themed .expense-row:hover { background: color-mix(in srgb, var(--primary) 30%, var(--card)); }
+  .card.themed .progress { background: color-mix(in srgb, var(--primary) 26%, var(--card)); }
+}
+@supports not (background: color-mix(in srgb, red 50%, blue)) {
+  @media (prefers-color-scheme: dark) {
+    .card.themed { background: linear-gradient(180deg, #4a2c1c, #33231d); border-color: #8a4b26; }
+    .card.themed .expense-row { border-top-color: #5c3824; }
+  }
+}
