@@ -22,10 +22,6 @@ export function Dashboard({
   const daysSoFar = month === currentMonth() ? Number(todayISO().slice(8)) : daysInMonth(month);
   const avg = total / Math.max(1, daysSoFar);
 
-  const byCat = new Map<string, number>();
-  for (const e of expenses) byCat.set(e.categoryId, (byCat.get(e.categoryId) ?? 0) + e.amount);
-  const top = [...byCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
-
   const recent = [...expenses]
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
     .slice(0, 5);
@@ -43,27 +39,6 @@ export function Dashboard({
 
       <BudgetCard month={month} budget={budget} total={total} />
 
-      <section className="card">
-        <h3>Top categories</h3>
-        {top.length === 0 && <p className="muted">No expenses yet. Tap + to add one.</p>}
-        {top.map(([id, amt]) => {
-          const c = catMap.get(id);
-          return (
-            <div key={id} className="cat-bar">
-              <div className="cat-bar-head">
-                <span>
-                  {c?.icon ?? '📦'} {c?.name ?? 'Uncategorized'}
-                </span>
-                <span>{formatMoney(amt)}</span>
-              </div>
-              <div className="progress">
-                <div style={{ width: `${(amt / total) * 100}%`, background: c?.color ?? '#64748b' }} />
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
       <section className="card flush">
         <div className="card-head">
           <h3>Recent</h3>
@@ -73,7 +48,7 @@ export function Dashboard({
             </button>
           )}
         </div>
-        {recent.length === 0 && <p className="muted pad">Nothing here yet.</p>}
+        {recent.length === 0 && <p className="muted pad">No expenses yet. Tap + to add one.</p>}
         {recent.map((e) => (
           <ExpenseRow key={e.id} expense={e} category={catMap.get(e.categoryId)} onClick={() => onEdit(e)} />
         ))}
