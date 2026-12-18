@@ -1,16 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Expense } from '../db/localDb';
-import { deleteExpense, saveExpense } from '../db/repo';
+import { INCOME_SOURCES, type Expense, type Income } from '../db/localDb';
+import { deleteExpense, deleteIncome, saveExpense, saveIncome } from '../db/repo';
 import { useCategories, useCategoryMap } from '../hooks/useData';
 import { errMsg } from '../lib/errors';
 import { todayISO } from '../lib/format';
 
-export function ExpenseSheet({ expense, onClose }: { expense: Expense | null; onClose: () => void }) {
+export type EntryKind = 'expense' | 'income';
+
+/** Add or edit an expense or an income. A new entry can switch between the two. */
+export function ExpenseSheet({
+  expense,
+  income = null,
+  kind: initialKind = 'expense',
+  onClose,
+}: {
+  expense: Expense | null;
+  income?: Income | null;
+  kind?: EntryKind;
+  onClose: () => void;
+}) {
   const categories = useCategories();
   const catMap = useCategoryMap();
-  const [amount, setAmount] = useState(expense ? String(expense.amount) : '');
+  const editing = expense ?? income;
+  const [kind, setKind] = useState<EntryKind>(income ? 'income' : expense ? 'expense' : initialKind);
+  const [amount, setAmount] = useState(editing ? String(editing.amount) : '');
   const [categoryId, setCategoryId] = useState(expense?.categoryId ?? '');
-  const [date, setDate] = useState(expense?.date ?? todayISO());
+  const [source, setSource] = useState(income?.source ?? '');
+  const [date, setDate] = useState(editing?.date ?? todayISO());
+  const isIncome = kind === 'income';
   const [error, setError] = useState('');
   const amountRef = useRef<HTMLInputElement>(null);
 
@@ -29,11 +46,12 @@ export function ExpenseSheet({ expense, onClose }: { expense: Expense | null; on
     e.preventDefault();
     const amt = Math.round(parseFloat(amount) * 100) / 100;
     if (!(amt > 0)) return setError('Enter an amount greater than 0.');
-    if (!categoryId) return setError('Select a category.');
+    if (isIncome ? !source : !categoryId) return setError(isIncome ? 'Select a source.' : 'Select a category.');
     if (!date) return setError('Pick a date.');
     try {
-      // The note field is no longer shown; an existing note is kept as it is.
-      await saveExpense({ id: expense?.id, amount: amt, categoryId, note: expense?.note ?? '', date });
+      // The note field is not shown; an existing note is kept as it is.
+      if (isIncome) await saveIncome({ id: income?.id, amount: amt, source, note: income?.note ?? '', date });
+      else await saveExpense({ id: expense?.id, amount: amt, categoryId, note: expense?.note ?? '', date });
       onClose();
     } catch (err) {
       setError(errMsg(err));
@@ -41,22 +59,50 @@ export function ExpenseSheet({ expense, onClose }: { expense: Expense | null; on
   }
 
   async function remove() {
-    if (!expense || !confirm('Delete this expense?')) return;
-    await deleteExpense(expense.id);
+    if (income) {
+      if (!confirm('Delete this income?')) return;
+      await deleteIncome(income.id);
+    } else if (expense) {
+      if (!confirm('Delete this expense?')) return;
+      await deleteExpense(expense.id);
+    }
     onClose();
   }
+
+  const title = editing ? (isIncome ? 'Edit income' : 'Edit expense') : isIncome ? 'Add income' : 'Add expense';
 
   return (
     <div className="backdrop top" onClick={onClose}>
       <form className="sheet" onClick={(e) => e.stopPropagation()} onSubmit={submit} noValidate>
         <div className="sheet-head">
-          <h2>{expense ? 'Edit expense' : 'Add expense'}</h2>
+          <h2>{title}</h2>
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
             ✕
           </button>
         </div>
 
-        <label className="amount-field">
+        {!editing && (
+          <div className="seg" role="tablist" aria-label="Entry type">
+            {(['expense', 'income'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={kind === k}
+                className={kind === k ? `active ${k}` : ''}
+                onClick={() => {
+                  setKind(k);
+                  setError('');
+                  amountRef.current?.focus();
+                }}
+              >
+                {k === 'expense' ? 'Expense' : 'Income'}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <label className={`amount-field${isIncome ? ' income' : ''}`}>
           <span>₹</span>
           <input
             ref={amountRef}
@@ -72,6 +118,28 @@ export function ExpenseSheet({ expense, onClose }: { expense: Expense | null; on
         </label>
 
         <div className="row-2">
+          {isIncome ? (
+            <label className="field">
+              <span className="field-label">Source</span>
+              <select
+                className={source ? '' : 'placeholder'}
+                value={source}
+                onChange={(e) => {
+                  setSource(e.target.value);
+                  setError('');
+                }}
+              >
+                <option value="" disabled>
+                  Select source
+                </option>
+                {INCOME_SOURCES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.icon} {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
           <label className="field">
             <span className="field-label">Category</span>
             <select
@@ -97,6 +165,7 @@ export function ExpenseSheet({ expense, onClose }: { expense: Expense | null; on
               )}
             </select>
           </label>
+          )}
           <label className="field">
             <span className="field-label">Date</span>
             <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} />
@@ -106,13 +175,13 @@ export function ExpenseSheet({ expense, onClose }: { expense: Expense | null; on
         {error && <p className="error">{error}</p>}
 
         <div className="sheet-actions">
-          {expense && (
+          {editing && (
             <button type="button" className="btn danger-outline" onClick={remove}>
               Delete
             </button>
           )}
-          <button type="submit" className="btn primary grow">
-            {expense ? 'Save changes' : 'Add expense'}
+          <button type="submit" className={`btn primary grow${isIncome ? ' income' : ''}`}>
+            {editing ? 'Save changes' : isIncome ? 'Add income' : 'Add expense'}
           </button>
         </div>
       </form>

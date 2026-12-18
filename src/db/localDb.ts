@@ -15,6 +15,27 @@ export interface Expense extends Synced {
   createdAt: number;
 }
 
+export interface Income extends Synced {
+  amount: number;
+  source: string; // id from INCOME_SOURCES
+  note: string;
+  date: string; // YYYY-MM-DD (local date)
+  createdAt: number;
+}
+
+export const INCOME_SOURCES = [
+  { id: 'salary', name: 'Salary', icon: '💼' },
+  { id: 'business', name: 'Business', icon: '🏪' },
+  { id: 'freelance', name: 'Freelance', icon: '💻' },
+  { id: 'rent', name: 'Rent received', icon: '🏠' },
+  { id: 'interest', name: 'Interest', icon: '🏦' },
+  { id: 'gift', name: 'Gift', icon: '🎁' },
+  { id: 'refund', name: 'Refund', icon: '↩️' },
+  { id: 'other', name: 'Other income', icon: '💰' },
+] as const;
+
+export const incomeSource = (id: string) => INCOME_SOURCES.find((s) => s.id === id) ?? INCOME_SOURCES[INCOME_SOURCES.length - 1];
+
 export interface Category extends Synced {
   name: string;
   icon: string;
@@ -35,6 +56,7 @@ class ExpenseDB extends Dexie {
   expenses!: Table<Expense, string>;
   categories!: Table<Category, string>;
   budgets!: Table<Budget, string>;
+  incomes!: Table<Income, string>;
   meta!: Table<MetaRow, string>;
 
   constructor() {
@@ -45,6 +67,7 @@ class ExpenseDB extends Dexie {
       budgets: 'id',
       meta: 'key',
     });
+    this.version(2).stores({ incomes: 'id, date' });
   }
 }
 
@@ -81,10 +104,10 @@ export async function seedDefaultsIfEmpty(): Promise<void> {
   await db.categories.bulkPut(defaultCategories());
 }
 
-/** Clears expenses, categories and budgets (keeps meta such as the signed-in user and Drive file id). */
+/** Clears expenses, incomes, categories and budgets (keeps meta such as the signed-in user and Drive file id). */
 export async function clearRecords(): Promise<void> {
-  await db.transaction('rw', db.expenses, db.categories, db.budgets, async () => {
-    await Promise.all([db.expenses.clear(), db.categories.clear(), db.budgets.clear()]);
+  await db.transaction('rw', [db.expenses, db.incomes, db.categories, db.budgets], async () => {
+    await Promise.all([db.expenses.clear(), db.incomes.clear(), db.categories.clear(), db.budgets.clear()]);
   });
 }
 

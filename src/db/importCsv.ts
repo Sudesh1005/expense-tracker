@@ -1,13 +1,20 @@
 import { parseCsv } from '../lib/csv';
 import { markLocalChange } from '../sync/syncEngine';
-import { db, type Category, type Expense } from './localDb';
+import { db, INCOME_SOURCES, incomeSource, type Category, type Expense, type Income } from './localDb';
 
 export interface ImportRow {
   line: number;
+  kind: 'expense' | 'income';
   date: string;
   amount: number;
+  /** Expense category name, or income source id for income rows. */
   categoryName: string;
   note: string;
+}
+
+function incomeSourceId(raw: string): string {
+  const v = raw.trim().toLowerCase();
+  return INCOME_SOURCES.find((s) => s.name.toLowerCase() === v || s.id === v)?.id ?? 'other';
 }
 
 export interface ImportPreview {
@@ -46,9 +53,9 @@ export async function previewCsvImport(text: string): Promise<ImportPreview> {
 
   const header = table[0].map((h) => h.trim().toLowerCase());
   const col = (name: string) => header.indexOf(name);
-  const [iDate, iCat, iAmt, iNote] = [col('date'), col('category'), col('amount'), col('note')];
+  const [iDate, iType, iCat, iAmt, iNote] = [col('date'), col('type'), col('category'), col('amount'), col('note')];
   if (iDate < 0 || iAmt < 0) {
-    throw new Error('Could not find "Date" and "Amount" columns. Use the same format as Export CSV: Date,Category,Amount,Note');
+    throw new Error('Could not find "Date" and "Amount" columns. Use the same format as Export CSV: Date,Type,Category,Amount,Note');
   }
 
   const categories = (await db.categories.toArray()).filter((c) => !c.deleted);
@@ -64,6 +71,11 @@ export async function previewCsvImport(text: string): Promise<ImportPreview> {
     const k = dupKey(e.date, e.amount, name.toLowerCase() === 'uncategorized' ? 'Other' : name, e.note);
     existingCount.set(k, (existingCount.get(k) ?? 0) + 1);
   }
+  for (const i of await db.incomes.toArray()) {
+    if (i.deleted) continue;
+    const k = 'income|' + dupKey(i.date, i.amount, incomeSource(i.source).id, i.note);
+    existingCount.set(k, (existingCount.get(k) ?? 0) + 1);
+  }
 
   const preview: ImportPreview = { rows: [], duplicates: 0, errors: [], newCategories: [] };
   const newCats = new Map<string, string>();
@@ -75,9 +87,23 @@ export async function previewCsvImport(text: string): Promise<ImportPreview> {
     if (!date) return preview.errors.push({ line, message: `Invalid date "${r[iDate] ?? ''}"` });
     if (amount === null) return preview.errors.push({ line, message: `Invalid amount "${r[iAmt] ?? ''}"` });
 
+    const note = (iNote >= 0 ? r[iNote] : '')?.trim().slice(0, 120) ?? '';
+    // Files exported before income existed have no Type column: every row is an expense.
+    if ((iType >= 0 ? r[iType] : '')?.trim().toLowerCase() === 'income') {
+      const source = incomeSourceId((iCat >= 0 ? r[iCat] : '') ?? '');
+      const key = 'income|' + dupKey(date, amount, source, note);
+      const left = existingCount.get(key) ?? 0;
+      if (left > 0) {
+        existingCount.set(key, left - 1);
+        preview.duplicates++;
+        return;
+      }
+      preview.rows.push({ line, kind: 'income', date, amount, categoryName: source, note });
+      return;
+    }
+
     let categoryName = (iCat >= 0 ? r[iCat] : '')?.trim() || 'Other';
     if (categoryName.toLowerCase() === 'uncategorized') categoryName = 'Other';
-    const note = (iNote >= 0 ? r[iNote] : '')?.trim().slice(0, 120) ?? '';
 
     const key = dupKey(date, amount, categoryName, note);
     const left = existingCount.get(key) ?? 0;
@@ -91,7 +117,7 @@ export async function previewCsvImport(text: string): Promise<ImportPreview> {
     if (existing) categoryName = existing.name;
     else if (!newCats.has(categoryName.toLowerCase())) newCats.set(categoryName.toLowerCase(), categoryName.slice(0, 30));
 
-    preview.rows.push({ line, date, amount, categoryName, note });
+    preview.rows.push({ line, kind: 'expense', date, amount, categoryName, note });
   });
 
   preview.newCategories = [...newCats.values()];
@@ -102,7 +128,7 @@ export async function commitCsvImport(preview: ImportPreview): Promise<number> {
   if (preview.rows.length === 0) return 0;
   const now = Date.now();
 
-  await db.transaction('rw', db.categories, db.expenses, async () => {
+  await db.transaction('rw', [db.categories, db.expenses, db.incomes], async () => {
     const all = (await db.categories.toArray()).filter((c) => !c.deleted);
     const idByName = new Map(all.map((c) => [c.name.toLowerCase(), c.id]));
 
@@ -122,7 +148,9 @@ export async function commitCsvImport(preview: ImportPreview): Promise<number> {
     });
     if (created.length) await db.categories.bulkPut(created);
 
-    const expenses: Expense[] = preview.rows.map((r, i) => ({
+    const expenseRows = preview.rows.filter((r) => r.kind === 'expense');
+    const incomeRows = preview.rows.filter((r) => r.kind === 'income');
+    const expenses: Expense[] = expenseRows.map((r, i) => ({
       id: crypto.randomUUID(),
       amount: r.amount,
       categoryId: idByName.get(r.categoryName.toLowerCase())!,
@@ -133,6 +161,17 @@ export async function commitCsvImport(preview: ImportPreview): Promise<number> {
       deleted: false,
     }));
     await db.expenses.bulkPut(expenses);
+    const incomes: Income[] = incomeRows.map((r, i) => ({
+      id: crypto.randomUUID(),
+      amount: r.amount,
+      source: r.categoryName,
+      note: r.note,
+      date: r.date,
+      createdAt: now + i,
+      updatedAt: now,
+      deleted: false,
+    }));
+    if (incomes.length) await db.incomes.bulkPut(incomes);
   });
 
   await markLocalChange();

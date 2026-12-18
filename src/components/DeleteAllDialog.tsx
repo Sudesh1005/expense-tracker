@@ -9,7 +9,7 @@ import { deleteAllData, getSyncStatus, syncNow } from '../sync/syncEngine';
 type Step =
   | { kind: 'checking' }
   | { kind: 'blocked'; message: string; needsAuth: boolean }
-  | { kind: 'ready'; count: number; total: number }
+  | { kind: 'ready'; count: number; incomes: number; total: number }
   | { kind: 'deleting' }
   | { kind: 'done' };
 
@@ -39,7 +39,8 @@ export function DeleteAllDialog({ onClose, onReconnect }: { onClose: () => void;
       });
     }
     const expenses = (await db.expenses.toArray()).filter((e) => !e.deleted);
-    setStep({ kind: 'ready', count: expenses.length, total: expenses.reduce((s, e) => s + e.amount, 0) });
+    const incomes = (await db.incomes.toArray()).filter((i) => !i.deleted).length;
+    setStep({ kind: 'ready', count: expenses.length, incomes, total: expenses.reduce((s, e) => s + e.amount, 0) });
   }, []);
 
   useEffect(() => {
@@ -129,8 +130,9 @@ export function DeleteAllDialog({ onClose, onReconnect }: { onClose: () => void;
                   </div>
                   {step.kind === 'ready' && (
                     <p className="muted small">
-                      {step.count} expenses ({formatMoney(step.total)}) will be saved as a CSV file. You can bring
-                      them back later with Import CSV.
+                      {step.count} expenses ({formatMoney(step.total)})
+                      {step.incomes > 0 && ` and ${step.incomes} income entries`} will be saved as a CSV file. You
+                      can bring them back later with Import CSV.
                     </p>
                   )}
                   <button className={'btn' + (downloaded ? '' : ' primary')} onClick={() => void download()} disabled={step.kind === 'deleting'}>

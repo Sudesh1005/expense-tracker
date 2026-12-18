@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchUserInfo, revokeAccess, signIn, type UserInfo } from './auth/google';
-import { ExpenseSheet } from './components/ExpenseSheet';
+import { ExpenseSheet, type EntryKind } from './components/ExpenseSheet';
 import { MonthPicker } from './components/MonthPicker';
 import { SyncBadge } from './components/SyncBadge';
-import { clearAllLocalData, getMeta, seedDefaultsIfEmpty, setMeta, type Expense } from './db/localDb';
+import { clearAllLocalData, getMeta, seedDefaultsIfEmpty, setMeta, type Expense, type Income } from './db/localDb';
 import { useSyncStatus } from './hooks/useData';
 import { errMsg } from './lib/errors';
 import { currentMonth } from './lib/format';
@@ -96,7 +96,7 @@ function Shell({
 }) {
   const [tab, setTab] = useState<Tab>('home');
   const [month, setMonth] = useState(currentMonth());
-  const [sheet, setSheet] = useState<{ expense: Expense | null } | null>(null);
+  const [sheet, setSheet] = useState<{ expense: Expense | null; income?: Income; kind?: EntryKind } | null>(null);
   const sync = useSyncStatus();
   const closeSheet = useCallback(() => setSheet(null), []);
   const edit = (e: Expense) => setSheet({ expense: e });
@@ -138,7 +138,15 @@ function Shell({
 
       <main className="content">
         {tab !== 'settings' && <MonthPicker month={month} onChange={setMonth} />}
-        {tab === 'home' && <Dashboard month={month} onEdit={edit} onSeeAll={() => setTab('list')} />}
+        {tab === 'home' && (
+          <Dashboard
+            month={month}
+            onEdit={edit}
+            onSeeAll={() => setTab('list')}
+            onEditIncome={(i) => setSheet({ expense: null, income: i })}
+            onAddIncome={() => setSheet({ expense: null, kind: 'income' })}
+          />
+        )}
         {tab === 'list' && <ExpenseList month={month} onEdit={edit} />}
         {tab === 'reports' && <Reports month={month} />}
         {tab === 'settings' && <Settings user={user} onReconnect={onReconnect} onDisconnect={onDisconnect} />}
@@ -166,7 +174,7 @@ function Shell({
         ))}
       </nav>
 
-      {sheet && <ExpenseSheet expense={sheet.expense} onClose={closeSheet} />}
+      {sheet && <ExpenseSheet expense={sheet.expense} income={sheet.income} kind={sheet.kind} onClose={closeSheet} />}
     </div>
   );
 }

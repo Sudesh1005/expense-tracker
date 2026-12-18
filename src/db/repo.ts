@@ -1,6 +1,6 @@
 import { notifyExpenseAdded } from '../reminders/reminders';
 import { markLocalChange } from '../sync/syncEngine';
-import { db, type Expense } from './localDb';
+import { db, type Expense, type Income } from './localDb';
 
 const uid = () => crypto.randomUUID();
 
@@ -30,6 +30,34 @@ export async function saveExpense(input: {
 
 export async function deleteExpense(id: string): Promise<void> {
   await db.expenses.update(id, { deleted: true, updatedAt: Date.now() });
+  await markLocalChange();
+}
+
+export async function saveIncome(input: {
+  id?: string;
+  amount: number;
+  source: string;
+  note: string;
+  date: string;
+}): Promise<void> {
+  const now = Date.now();
+  const existing = input.id ? await db.incomes.get(input.id) : undefined;
+  const record: Income = {
+    id: existing?.id ?? uid(),
+    createdAt: existing?.createdAt ?? now,
+    amount: input.amount,
+    source: input.source,
+    note: input.note.trim(),
+    date: input.date,
+    updatedAt: now,
+    deleted: false,
+  };
+  await db.incomes.put(record);
+  await markLocalChange();
+}
+
+export async function deleteIncome(id: string): Promise<void> {
+  await db.incomes.update(id, { deleted: true, updatedAt: Date.now() });
   await markLocalChange();
 }
 

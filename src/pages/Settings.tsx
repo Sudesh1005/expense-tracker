@@ -74,7 +74,8 @@ export function Settings({
       <section className="card">
         <h3>Data</h3>
         <p className="muted small">
-          CSV columns: <code>Date,Category,Amount,Note</code>. Import accepts files made by Export CSV.
+          CSV columns: <code>Date,Type,Category,Amount,Note</code> (Type is Expense or Income). Import accepts files
+          made by Export CSV.
         </p>
         <div className="btn-row">
           <button className="btn" onClick={() => void downloadExpensesCsv()}>
@@ -210,7 +211,11 @@ function CsvImportButton() {
     }
   }
 
-  const total = preview?.rows.reduce((s, r) => s + r.amount, 0) ?? 0;
+  const counts = { expense: 0, expenseTotal: 0, income: 0, incomeTotal: 0 };
+  for (const r of preview?.rows ?? []) {
+    if (r.kind === 'income') (counts.income++, (counts.incomeTotal += r.amount));
+    else (counts.expense++, (counts.expenseTotal += r.amount));
+  }
   const close = () => {
     setPreview(null);
     setError('');
@@ -249,8 +254,13 @@ function CsvImportButton() {
               <>
                 <ul className="import-summary">
                   <li>
-                    ✅ <strong>{preview.rows.length}</strong> expenses to import ({formatMoney(total)})
+                    ✅ <strong>{counts.expense}</strong> expenses to import ({formatMoney(counts.expenseTotal)})
                   </li>
+                  {counts.income > 0 && (
+                    <li>
+                      💰 <strong>{counts.income}</strong> income entries to import ({formatMoney(counts.incomeTotal)})
+                    </li>
+                  )}
                   {preview.duplicates > 0 && (
                     <li>
                       ⏭️ <strong>{preview.duplicates}</strong> already in the app, will be skipped
@@ -286,7 +296,7 @@ function CsvImportButton() {
                     disabled={busy || preview.rows.length === 0}
                     onClick={() => void confirmImport()}
                   >
-                    {busy ? 'Importing…' : `Import ${preview.rows.length} expenses`}
+                    {busy ? 'Importing…' : `Import ${preview.rows.length} ${preview.rows.length === 1 ? 'entry' : 'entries'}`}
                   </button>
                 </div>
               </>

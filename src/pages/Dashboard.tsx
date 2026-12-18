@@ -1,21 +1,27 @@
 import { useState } from 'react';
 import { CalendarSheet } from '../components/CalendarSheet';
 import { ExpenseRow } from '../components/ExpenseRow';
-import type { Expense } from '../db/localDb';
+import { IncomeRow } from '../components/IncomeRow';
+import type { Expense, Income } from '../db/localDb';
 import { setBudget } from '../db/repo';
-import { useBudget, useCategoryMap, useMonthExpenses } from '../hooks/useData';
+import { useBudget, useCategoryMap, useMonthExpenses, useMonthIncomes } from '../hooks/useData';
 import { currentMonth, formatMoney, todayISO } from '../lib/format';
 
 export function Dashboard({
   month,
   onEdit,
   onSeeAll,
+  onEditIncome,
+  onAddIncome,
 }: {
   month: string;
   onEdit: (e: Expense) => void;
   onSeeAll: () => void;
+  onEditIncome: (i: Income) => void;
+  onAddIncome: () => void;
 }) {
   const expenses = useMonthExpenses(month);
+  const incomes = useMonthIncomes(month);
   const catMap = useCategoryMap();
   const budget = useBudget(month);
   const [showCalendar, setShowCalendar] = useState(false);
@@ -57,6 +63,8 @@ export function Dashboard({
 
       {showCalendar && <CalendarSheet initialMonth={month} onClose={() => setShowCalendar(false)} onEdit={onEdit} />}
 
+      <IncomeCard incomes={incomes} spent={total} onAdd={onAddIncome} onEdit={onEditIncome} />
+
       <BudgetCard month={month} budget={budget} total={total} />
 
       <section className="card flush">
@@ -74,6 +82,51 @@ export function Dashboard({
         ))}
       </section>
     </div>
+  );
+}
+
+function IncomeCard({
+  incomes,
+  spent,
+  onAdd,
+  onEdit,
+}: {
+  incomes: Income[];
+  spent: number;
+  onAdd: () => void;
+  onEdit: (i: Income) => void;
+}) {
+  const income = incomes.reduce((s, i) => s + i.amount, 0);
+  const balance = income - spent;
+  const sorted = [...incomes].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  return (
+    <section className="card flush">
+      <div className="card-head">
+        <h3>Income &amp; balance</h3>
+        <button className="link" onClick={onAdd}>
+          + Add income
+        </button>
+      </div>
+      <div className="money-grid">
+        <div>
+          <span className="muted small">Income</span>
+          <strong className="ok">{formatMoney(income)}</strong>
+        </div>
+        <div>
+          <span className="muted small">Spent</span>
+          <strong>{formatMoney(spent)}</strong>
+        </div>
+        <div>
+          <span className="muted small">{balance < 0 ? 'Overspent' : 'Balance'}</span>
+          <strong className={balance < 0 ? 'bad' : 'ok'}>{formatMoney(Math.abs(balance))}</strong>
+        </div>
+      </div>
+      {sorted.length === 0 ? (
+        <p className="muted small pad">No income added this month.</p>
+      ) : (
+        sorted.map((i) => <IncomeRow key={i.id} income={i} onClick={() => onEdit(i)} />)
+      )}
+    </section>
   );
 }
 

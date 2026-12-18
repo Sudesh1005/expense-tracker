@@ -31,6 +31,19 @@ export function useExpensesBetween(fromDate: string, toDate: string) {
 
 export const useMonthExpenses = (month: string) => useExpensesBetween(`${month}-01`, `${month}-31`);
 
+export function useMonthIncomes(month: string) {
+  return useLiveQuery(
+    () =>
+      db.incomes
+        .where('date')
+        .between(`${month}-01`, `${month}-31`, true, true)
+        .filter((i) => !i.deleted)
+        .toArray(),
+    [month],
+    [],
+  );
+}
+
 export function useBudget(month: string): number | null {
   return useLiveQuery(
     async () => {

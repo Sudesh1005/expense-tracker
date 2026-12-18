@@ -9,6 +9,7 @@ import {
   type Budget,
   type Category,
   type Expense,
+  type Income,
 } from '../db/localDb';
 import { AuthRequiredError, DriveError, errMsg } from '../lib/errors';
 
@@ -23,6 +24,8 @@ export interface DataFile {
    */
   datasetId?: string;
   expenses: Expense[];
+  /** Added later: files written before income existed have no `incomes`. */
+  incomes: Income[];
   categories: Category[];
   budgets: Budget[];
 }
@@ -99,6 +102,7 @@ function parseDataFile(raw: unknown): DataFile {
     updatedAt: Number(o.updatedAt) || 0,
     datasetId: typeof o.datasetId === 'string' ? o.datasetId : undefined,
     expenses: Array.isArray(o.expenses) ? o.expenses : [],
+    incomes: Array.isArray(o.incomes) ? o.incomes : [],
     categories: Array.isArray(o.categories) ? o.categories : [],
     budgets: Array.isArray(o.budgets) ? o.budgets : [],
   };
@@ -106,9 +110,10 @@ function parseDataFile(raw: unknown): DataFile {
 
 /** Writes incoming records only where they are newer than what is stored locally (safe against edits made mid-sync). */
 async function applyToLocal(data: DataFile): Promise<void> {
-  await db.transaction('rw', db.expenses, db.categories, db.budgets, async () => {
+  await db.transaction('rw', [db.expenses, db.incomes, db.categories, db.budgets], async () => {
     const pairs = [
       [db.expenses, data.expenses],
+      [db.incomes, data.incomes],
       [db.categories, data.categories],
       [db.budgets, data.budgets],
     ] as const;
@@ -187,10 +192,12 @@ async function doSync(): Promise<void> {
       schemaVersion: 1,
       updatedAt: Date.now(),
       expenses: await db.expenses.toArray(),
+      incomes: await db.incomes.toArray(),
       categories: await db.categories.toArray(),
       budgets: await db.budgets.toArray(),
     };
     const e = mergeRecords(local.expenses, remote?.expenses ?? []);
+    const inc = mergeRecords(local.incomes, remote?.incomes ?? []);
     const c = mergeRecords(local.categories, remote?.categories ?? []);
     const b = mergeRecords(local.budgets, remote?.budgets ?? []);
     const merged: DataFile = {
@@ -198,6 +205,7 @@ async function doSync(): Promise<void> {
       updatedAt: Date.now(),
       datasetId,
       expenses: e.merged,
+      incomes: inc.merged,
       categories: c.merged,
       budgets: b.merged,
     };
@@ -207,7 +215,7 @@ async function doSync(): Promise<void> {
 
     // 5. push: upload if Drive is missing anything
     if (!fileId) fileId = await createDataFile(merged);
-    else if (e.remoteStale || c.remoteStale || b.remoteStale || datasetChanged) await updateDataFile(fileId, merged);
+    else if (e.remoteStale || inc.remoteStale || c.remoteStale || b.remoteStale || datasetChanged) await updateDataFile(fileId, merged);
 
     await setMeta('driveFileId', fileId);
     await setMeta('datasetId', datasetId);
@@ -245,6 +253,7 @@ export async function deleteAllData(): Promise<void> {
       updatedAt: Date.now(),
       datasetId,
       expenses: [],
+      incomes: [],
       categories: defaultCategories(),
       budgets: [],
     };

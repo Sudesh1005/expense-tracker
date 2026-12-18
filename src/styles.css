@@ -349,3 +349,20 @@ select option { color: var(--text); }
 .switch input:disabled + span { opacity: 0.5; }
 .switch input:disabled { cursor: not-allowed; }
 .warn-note { color: var(--primary-text); background: var(--primary-soft); border-radius: 10px; padding: 8px 10px; }
+
+/* Income */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--track); }
+.seg button {
+  border: none; background: transparent; padding: 8px; border-radius: 9px; font-weight: 600; color: var(--muted);
+  font-size: 0.92rem; cursor: pointer;
+}
+.seg button.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+.seg button.active.expense { color: var(--primary-text); }
+.seg button.active.income { color: var(--ok); }
+.amount-field.income:focus-within { border-color: var(--ok); }
+.btn.primary.income { background: var(--ok); border-color: var(--ok); color: #fff; }
+.money-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 4px 16px 14px; }
+.money-grid > div { display: grid; gap: 2px; min-width: 0; }
+.money-grid strong { font-size: 1.02rem; overflow-wrap: anywhere; }
+.income-bubble { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.income-amount { color: var(--ok); }
