@@ -9,6 +9,7 @@ import { downloadExpensesCsv } from '../lib/backup';
 import { errMsg } from '../lib/errors';
 import { formatMoney, timeAgo } from '../lib/format';
 import { canInstall, onInstallChange, promptInstall } from '../lib/install';
+import { getTheme, setTheme, type ThemeChoice } from '../lib/theme';
 import { syncNow } from '../sync/syncEngine';
 
 export function Settings({
@@ -67,6 +68,8 @@ export function Settings({
         </div>
       </section>
 
+      <ThemeCard />
+
       <ReminderCard />
 
       <CategoryManager />
@@ -120,6 +123,41 @@ export function Settings({
         </button>
       </section>
     </div>
+  );
+}
+
+const THEMES: [ThemeChoice, string][] = [
+  ['auto', 'Auto'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+];
+
+function ThemeCard() {
+  const [theme, setChoice] = useState<ThemeChoice>(getTheme);
+  return (
+    <section className="card">
+      <h3>Theme</h3>
+      <div className="seg theme-seg" role="radiogroup" aria-label="Theme">
+        {THEMES.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={theme === value}
+            className={theme === value ? 'active' : ''}
+            onClick={() => {
+              setTheme(value);
+              setChoice(value);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small theme-note">
+        {theme === 'auto' ? 'Follows your phone or computer setting.' : `Always ${theme}, whatever your device uses.`}
+      </p>
+    </section>
   );
 }
 

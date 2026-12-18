@@ -21,7 +21,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0b1120;
     --card: #131c2e;
     --text: #e2e8f0;
@@ -35,6 +35,24 @@
     --shadow: none;
   }
 }
+/* same, when dark is chosen in Settings */
+  :root[data-theme="dark"] {
+    --bg: #0b1120;
+    --card: #131c2e;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --border: #1f2a40;
+    --track: #1e293b;
+    --primary: #fb923c;
+    --primary-text: #fdba74;
+    --primary-soft: #431407;
+    --on-primary: #1c0a00;
+    --shadow: none;
+  }
+
+/* Theme chosen in Settings (Auto follows the phone): see src/lib/theme.ts */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100dvh; }
@@ -374,9 +392,13 @@ select option { color: var(--text); }
 .cal-day-totals { display: flex; gap: 10px; font-weight: 700; }
 @media (prefers-color-scheme: light) {
   /* a little darker than the base red/green so the text stays readable on tinted cells */
-  .cal-amt.exp { color: #b91c1c; }
-  .cal-amt.inc { color: #15803d; }
+  :root:not([data-theme="dark"]) .cal-amt.exp { color: #b91c1c; }
+  :root:not([data-theme="dark"]) .cal-amt.inc { color: #15803d; }
 }
+/* same, when light is chosen in Settings */
+  /* a little darker than the base red/green so the text stays readable on tinted cells */
+  :root[data-theme="light"] .cal-amt.exp { color: #b91c1c; }
+  :root[data-theme="light"] .cal-amt.inc { color: #15803d; }
 /* A day with income and spending: two equal halves, green on top, red below. */
 .cal-day.both { padding: 0; gap: 0; overflow: hidden; justify-content: stretch; }
 .cal-half {
@@ -407,24 +429,44 @@ select option { color: var(--text); }
   .card.themed .expense-row { border-top-color: #f3dccb; }
   .card.themed .progress { background: #fbe3d2; }
   @media (prefers-color-scheme: dark) {
-    .card.themed { background: linear-gradient(180deg, #2a1d17, #1d1a1c); border-color: #5b3420; }
-    .card.themed .expense-row { border-top-color: #3d2a22; }
-    .card.themed .progress { background: #3a261c; }
-  }
+  :root:not([data-theme="light"]) .card.themed { background: linear-gradient(180deg, #2a1d17, #1d1a1c); border-color: #5b3420; }
+  :root:not([data-theme="light"]) .card.themed .expense-row { border-top-color: #3d2a22; }
+  :root:not([data-theme="light"]) .card.themed .progress { background: #3a261c; }
+}
+/* same, when dark is chosen in Settings */
+  :root[data-theme="dark"] .card.themed { background: linear-gradient(180deg, #2a1d17, #1d1a1c); border-color: #5b3420; }
+  :root[data-theme="dark"] .card.themed .expense-row { border-top-color: #3d2a22; }
+  :root[data-theme="dark"] .card.themed .progress { background: #3a261c; }
 }
 /* Dark mode: a stronger orange tint so the themed cards are clearly orange on a dark page. */
 @media (prefers-color-scheme: dark) {
-  .card.themed {
+  :root:not([data-theme="light"]) .card.themed {
     background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 26%, var(--card)), color-mix(in srgb, var(--primary) 14%, var(--card)));
     border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
   }
-  .card.themed .expense-row { border-top-color: color-mix(in srgb, var(--primary) 28%, var(--border)); }
-  .card.themed .expense-row:hover { background: color-mix(in srgb, var(--primary) 30%, var(--card)); }
-  .card.themed .progress { background: color-mix(in srgb, var(--primary) 26%, var(--card)); }
+  :root:not([data-theme="light"]) .card.themed .expense-row { border-top-color: color-mix(in srgb, var(--primary) 28%, var(--border)); }
+  :root:not([data-theme="light"]) .card.themed .expense-row:hover { background: color-mix(in srgb, var(--primary) 30%, var(--card)); }
+  :root:not([data-theme="light"]) .card.themed .progress { background: color-mix(in srgb, var(--primary) 26%, var(--card)); }
 }
+/* same, when dark is chosen in Settings */
+  :root[data-theme="dark"] .card.themed {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 26%, var(--card)), color-mix(in srgb, var(--primary) 14%, var(--card)));
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  }
+  :root[data-theme="dark"] .card.themed .expense-row { border-top-color: color-mix(in srgb, var(--primary) 28%, var(--border)); }
+  :root[data-theme="dark"] .card.themed .expense-row:hover { background: color-mix(in srgb, var(--primary) 30%, var(--card)); }
+  :root[data-theme="dark"] .card.themed .progress { background: color-mix(in srgb, var(--primary) 26%, var(--card)); }
 @supports not (background: color-mix(in srgb, red 50%, blue)) {
   @media (prefers-color-scheme: dark) {
-    .card.themed { background: linear-gradient(180deg, #4a2c1c, #33231d); border-color: #8a4b26; }
-    .card.themed .expense-row { border-top-color: #5c3824; }
-  }
+  :root:not([data-theme="light"]) .card.themed { background: linear-gradient(180deg, #4a2c1c, #33231d); border-color: #8a4b26; }
+  :root:not([data-theme="light"]) .card.themed .expense-row { border-top-color: #5c3824; }
 }
+/* same, when dark is chosen in Settings */
+  :root[data-theme="dark"] .card.themed { background: linear-gradient(180deg, #4a2c1c, #33231d); border-color: #8a4b26; }
+  :root[data-theme="dark"] .card.themed .expense-row { border-top-color: #5c3824; }
+}
+
+/* Settings → Theme */
+.theme-seg { grid-template-columns: repeat(3, 1fr); }
+.theme-seg button.active { color: var(--primary-text); }
+.theme-note { margin: 8px 0 0; }
