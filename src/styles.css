@@ -366,3 +366,14 @@ select option { color: var(--text); }
 .money-grid strong { font-size: 1.02rem; overflow-wrap: anywhere; }
 .income-bubble { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
 .income-amount { color: var(--ok); }
+
+/* Calendar: spent in red, income in green */
+.cal-totals { display: flex; gap: 16px; flex-wrap: wrap; }
+.cal-total.exp, .cal-amt.exp, .cal-day-totals .exp { color: var(--bad); }
+.cal-total.inc, .cal-amt.inc, .cal-day-totals .inc { color: var(--ok); }
+.cal-day-totals { display: flex; gap: 10px; font-weight: 700; }
+@media (prefers-color-scheme: light) {
+  /* a little darker than the base red/green so the text stays readable on tinted cells */
+  .cal-amt.exp { color: #b91c1c; }
+  .cal-amt.inc { color: #15803d; }
+}

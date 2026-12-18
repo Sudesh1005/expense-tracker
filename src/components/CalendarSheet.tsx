@@ -1,24 +1,37 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Expense } from '../db/localDb';
-import { useCategoryMap, useMonthExpenses } from '../hooks/useData';
+import type { Expense, Income } from '../db/localDb';
+import { useCategoryMap, useMonthExpenses, useMonthIncomes } from '../hooks/useData';
 import { currentMonth, dateLabel, daysInMonth, formatMoney, formatMoneyShort, monthLabel, shiftMonth, todayISO } from '../lib/format';
 import { ExpenseRow } from './ExpenseRow';
+import { IncomeRow } from './IncomeRow';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** Month calendar showing how much was spent on each day. Tap a day to see its expenses. */
+const sumByDay = (items: { date: string; amount: number }[]) => {
+  const m = new Map<string, number>();
+  for (const i of items) m.set(i.date, (m.get(i.date) ?? 0) + i.amount);
+  return m;
+};
+
+/**
+ * Month calendar: each day shows money spent (red) and income received (green).
+ * Tap a day to see its entries.
+ */
 export function CalendarSheet({
   initialMonth,
   onClose,
   onEdit,
+  onEditIncome,
 }: {
   initialMonth: string;
   onClose: () => void;
   onEdit: (e: Expense) => void;
+  onEditIncome: (i: Income) => void;
 }) {
   const [month, setMonth] = useState(initialMonth);
   const [selected, setSelected] = useState<string | null>(null);
   const expenses = useMonthExpenses(month);
+  const incomes = useMonthIncomes(month);
   const catMap = useCategoryMap();
   const today = todayISO();
 
@@ -28,13 +41,11 @@ export function CalendarSheet({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const byDay = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const e of expenses) m.set(e.date, (m.get(e.date) ?? 0) + e.amount);
-    return m;
-  }, [expenses]);
+  const byDay = useMemo(() => sumByDay(expenses), [expenses]);
+  const incomeByDay = useMemo(() => sumByDay(incomes), [incomes]);
   const max = Math.max(0, ...byDay.values());
   const total = expenses.reduce((s, e) => s + e.amount, 0);
+  const incomeTotal = incomes.reduce((s, i) => s + i.amount, 0);
 
   const [y, mo] = month.split('-').map(Number);
   const leading = new Date(y, mo - 1, 1).getDay();
@@ -46,6 +57,9 @@ export function CalendarSheet({
 
   const dayExpenses = selected
     ? expenses.filter((e) => e.date === selected).sort((a, b) => b.createdAt - a.createdAt)
+    : [];
+  const dayIncomes = selected
+    ? incomes.filter((i) => i.date === selected).sort((a, b) => b.createdAt - a.createdAt)
     : [];
 
   const changeMonth = (delta: number) => {
@@ -70,8 +84,13 @@ export function CalendarSheet({
             ✕
           </button>
         </div>
-        <div className="muted small">
-          Total <strong className="cal-total">{formatMoney(total)}</strong>
+        <div className="cal-totals small">
+          <span className="muted">
+            Spent <strong className="cal-total exp">{formatMoney(total)}</strong>
+          </span>
+          <span className="muted">
+            Income <strong className="cal-total inc">{formatMoney(incomeTotal)}</strong>
+          </span>
         </div>
 
         <div className="cal-grid" role="grid">
@@ -83,21 +102,29 @@ export function CalendarSheet({
           {cells.map((date, i) => {
             if (!date) return <div key={'b' + i} />;
             const spent = byDay.get(date) ?? 0;
+            const earned = incomeByDay.get(date) ?? 0;
             const future = date > today;
-            const level = spent > 0 && max > 0 ? 14 + Math.round((spent / max) * 46) : 0;
+            // Red gets deeper with spending; green marks income; a day with both is split diagonally.
+            const red = spent > 0 && max > 0 ? `color-mix(in srgb, var(--bad) ${10 + Math.round((spent / max) * 20)}%, var(--card))` : '';
+            const green = earned > 0 ? 'color-mix(in srgb, var(--ok) 18%, var(--card))' : '';
+            const background = red && green ? `linear-gradient(135deg, ${green} 50%, ${red} 50%)` : red || green;
+            const label = [spent > 0 ? `spent ${formatMoney(spent)}` : '', earned > 0 ? `income ${formatMoney(earned)}` : '']
+              .filter(Boolean)
+              .join(', ');
             return (
               <button
                 key={date}
                 className={
                   'cal-day' + (date === today ? ' today' : '') + (date === selected ? ' selected' : '') + (future ? ' future' : '')
                 }
-                style={level ? { background: `color-mix(in srgb, var(--primary) ${level}%, var(--card))` } : undefined}
+                style={background ? { background } : undefined}
                 disabled={future}
                 onClick={() => setSelected(date === selected ? null : date)}
-                aria-label={`${dateLabel(date)}: ${formatMoney(spent)}`}
+                aria-label={`${dateLabel(date)}${label ? ': ' + label : ''}`}
               >
                 <span className="cal-num">{Number(date.slice(8))}</span>
-                {spent > 0 && <span className="cal-amt">{formatMoneyShort(spent)}</span>}
+                {earned > 0 && <span className="cal-amt inc">+{formatMoneyShort(earned)}</span>}
+                {spent > 0 && <span className="cal-amt exp">−{formatMoneyShort(spent)}</span>}
               </button>
             );
           })}
@@ -107,12 +134,18 @@ export function CalendarSheet({
           <div className="cal-detail">
             <div className="card-head">
               <strong>{dateLabel(selected)}</strong>
-              <span className="muted">{formatMoney(byDay.get(selected) ?? 0)}</span>
+              <span className="cal-day-totals">
+                {dayIncomes.length > 0 && <span className="inc">+{formatMoney(incomeByDay.get(selected) ?? 0)}</span>}
+                {dayExpenses.length > 0 && <span className="exp">−{formatMoney(byDay.get(selected) ?? 0)}</span>}
+              </span>
             </div>
-            {dayExpenses.length === 0 ? (
-              <p className="muted small">No expenses on this day.</p>
+            {dayExpenses.length + dayIncomes.length === 0 ? (
+              <p className="muted small">Nothing added on this day.</p>
             ) : (
               <div className="cal-list">
+                {dayIncomes.map((i) => (
+                  <IncomeRow key={i.id} income={i} onClick={() => onEditIncome(i)} />
+                ))}
                 {dayExpenses.map((e) => (
                   <ExpenseRow key={e.id} expense={e} category={catMap.get(e.categoryId)} showDate={false} onClick={() => onEdit(e)} />
                 ))}

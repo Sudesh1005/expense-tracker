@@ -61,7 +61,7 @@ export function Dashboard({
         </div>
       </section>
 
-      {showCalendar && <CalendarSheet initialMonth={month} onClose={() => setShowCalendar(false)} onEdit={onEdit} />}
+      {showCalendar && <CalendarSheet initialMonth={month} onClose={() => setShowCalendar(false)} onEdit={onEdit} onEditIncome={onEditIncome} />}
 
       <IncomeCard incomes={incomes} spent={total} onAdd={onAddIncome} onEdit={onEditIncome} />
 
