@@ -401,3 +401,14 @@ select option { color: var(--text); }
 .card.themed .expense-row:hover { background: color-mix(in srgb, var(--primary) 12%, var(--card)); }
 .card.themed .progress { background: color-mix(in srgb, var(--primary) 14%, var(--card)); }
 .card.themed input { background: var(--card); }
+/* Browsers without color-mix() (e.g. Chrome before 111) get fixed orange tints instead of white cards. */
+@supports not (background: color-mix(in srgb, red 50%, blue)) {
+  .card.themed { background: linear-gradient(180deg, #fdeee3, #fdf6f0); border-color: #f6cfb0; }
+  .card.themed .expense-row { border-top-color: #f3dccb; }
+  .card.themed .progress { background: #fbe3d2; }
+  @media (prefers-color-scheme: dark) {
+    .card.themed { background: linear-gradient(180deg, #2a1d17, #1d1a1c); border-color: #5b3420; }
+    .card.themed .expense-row { border-top-color: #3d2a22; }
+    .card.themed .progress { background: #3a261c; }
+  }
+}
