@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { UserInfo } from '../auth/google';
+import { commitCsvImport, previewCsvImport, type ImportPreview } from '../db/importCsv';
 import { db } from '../db/localDb';
 import { deleteCategory, saveCategory } from '../db/repo';
 import { useCategories, useSyncStatus } from '../hooks/useData';
+import { errMsg } from '../lib/errors';
+import { formatMoney, timeAgo } from '../lib/format';
 import { canInstall, onInstallChange, promptInstall } from '../lib/install';
-import { timeAgo } from '../lib/format';
 import { syncNow } from '../sync/syncEngine';
 
 export function Settings({
@@ -66,10 +68,14 @@ export function Settings({
 
       <section className="card">
         <h3>Data</h3>
+        <p className="muted small">
+          CSV columns: <code>Date,Category,Amount,Note</code>. Import accepts files made by Export CSV.
+        </p>
         <div className="btn-row">
           <button className="btn" onClick={exportCsv}>
             Export CSV
           </button>
+          <CsvImportButton />
           {installable && (
             <button className="btn" onClick={() => void promptInstall()}>
               Install app
@@ -149,6 +155,129 @@ function CategoryManager() {
         <button className="btn primary">Add</button>
       </form>
     </section>
+  );
+}
+
+function CsvImportButton() {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<number | null>(null);
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError('');
+    setDone(null);
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error('File is too large (max 5 MB).');
+      setPreview(await previewCsvImport(await file.text()));
+    } catch (err) {
+      setError(errMsg(err));
+      setPreview(null);
+    }
+  }
+
+  async function confirmImport() {
+    if (!preview) return;
+    setBusy(true);
+    try {
+      setDone(await commitCsvImport(preview));
+      setPreview(null);
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const total = preview?.rows.reduce((s, r) => s + r.amount, 0) ?? 0;
+  const close = () => {
+    setPreview(null);
+    setError('');
+  };
+
+  return (
+    <>
+      <button className="btn" onClick={() => fileRef.current?.click()}>
+        Import CSV
+      </button>
+      <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={onFile} />
+
+      {done !== null && (
+        <div className="backdrop" onClick={() => setDone(null)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <h2>Import complete</h2>
+            <p>✅ {done} expenses imported. They will sync to Google Drive in a few seconds.</p>
+            <button className="btn primary" onClick={() => setDone(null)}>
+              OK
+            </button>
+          </div>
+        </div>
+      )}
+
+      {(preview || error) && (
+        <div className="backdrop" onClick={close}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <h2>Import CSV</h2>
+              <button className="icon-btn" aria-label="Close" onClick={close}>
+                ✕
+              </button>
+            </div>
+            {error && <p className="error">{error}</p>}
+            {preview && (
+              <>
+                <ul className="import-summary">
+                  <li>
+                    ✅ <strong>{preview.rows.length}</strong> expenses to import ({formatMoney(total)})
+                  </li>
+                  {preview.duplicates > 0 && (
+                    <li>
+                      ⏭️ <strong>{preview.duplicates}</strong> already in the app, will be skipped
+                    </li>
+                  )}
+                  {preview.newCategories.length > 0 && (
+                    <li>
+                      🏷️ New categories: <strong>{preview.newCategories.join(', ')}</strong>
+                    </li>
+                  )}
+                  {preview.errors.length > 0 && (
+                    <li className="bad">
+                      ⚠️ <strong>{preview.errors.length}</strong> rows have errors and will be skipped
+                    </li>
+                  )}
+                </ul>
+                {preview.errors.length > 0 && (
+                  <ul className="import-errors muted small">
+                    {preview.errors.slice(0, 5).map((e) => (
+                      <li key={e.line}>
+                        Row {e.line}: {e.message}
+                      </li>
+                    ))}
+                    {preview.errors.length > 5 && <li>…and {preview.errors.length - 5} more</li>}
+                  </ul>
+                )}
+                <div className="sheet-actions">
+                  <button className="btn" onClick={close}>
+                    Cancel
+                  </button>
+                  <button
+                    className="btn primary grow"
+                    disabled={busy || preview.rows.length === 0}
+                    onClick={() => void confirmImport()}
+                  >
+                    {busy ? 'Importing…' : `Import ${preview.rows.length} expenses`}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
