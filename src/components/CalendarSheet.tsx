@@ -104,10 +104,11 @@ export function CalendarSheet({
             const spent = byDay.get(date) ?? 0;
             const earned = incomeByDay.get(date) ?? 0;
             const future = date > today;
-            // Red gets deeper with spending; green marks income; a day with both is split diagonally.
+            // Red gets deeper with spending; green marks income. A day with both is split:
+            // top half green (income), bottom half red (spent).
             const red = spent > 0 && max > 0 ? `color-mix(in srgb, var(--bad) ${10 + Math.round((spent / max) * 20)}%, var(--card))` : '';
             const green = earned > 0 ? 'color-mix(in srgb, var(--ok) 18%, var(--card))' : '';
-            const background = red && green ? `linear-gradient(135deg, ${green} 50%, ${red} 50%)` : red || green;
+            const both = Boolean(red && green);
             const label = [spent > 0 ? `spent ${formatMoney(spent)}` : '', earned > 0 ? `income ${formatMoney(earned)}` : '']
               .filter(Boolean)
               .join(', ');
@@ -115,16 +116,34 @@ export function CalendarSheet({
               <button
                 key={date}
                 className={
-                  'cal-day' + (date === today ? ' today' : '') + (date === selected ? ' selected' : '') + (future ? ' future' : '')
+                  'cal-day' +
+                  (both ? ' both' : '') +
+                  (date === today ? ' today' : '') +
+                  (date === selected ? ' selected' : '') +
+                  (future ? ' future' : '')
                 }
-                style={background ? { background } : undefined}
+                style={!both && (red || green) ? { background: red || green } : undefined}
                 disabled={future}
                 onClick={() => setSelected(date === selected ? null : date)}
                 aria-label={`${dateLabel(date)}${label ? ': ' + label : ''}`}
               >
-                <span className="cal-num">{Number(date.slice(8))}</span>
-                {earned > 0 && <span className="cal-amt inc">+{formatMoneyShort(earned)}</span>}
-                {spent > 0 && <span className="cal-amt exp">−{formatMoneyShort(spent)}</span>}
+                {both ? (
+                  <>
+                    <span className="cal-half" style={{ background: green }}>
+                      <span className="cal-num">{Number(date.slice(8))}</span>
+                      <span className="cal-amt inc">+{formatMoneyShort(earned)}</span>
+                    </span>
+                    <span className="cal-half" style={{ background: red }}>
+                      <span className="cal-amt exp">−{formatMoneyShort(spent)}</span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="cal-num">{Number(date.slice(8))}</span>
+                    {earned > 0 && <span className="cal-amt inc">+{formatMoneyShort(earned)}</span>}
+                    {spent > 0 && <span className="cal-amt exp">−{formatMoneyShort(spent)}</span>}
+                  </>
+                )}
               </button>
             );
           })}
