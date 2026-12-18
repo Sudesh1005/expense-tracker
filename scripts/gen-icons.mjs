@@ -33,13 +33,13 @@ function sample(u, v, { maskable, scale }) {
   if (!maskable && !inRR(u, v, 0, 0, 1, 1, 0.22)) return [0, 0, 0, 0];
   const x = 0.5 + (u - 0.5) / scale;
   const y = 0.5 + (v - 0.5) / scale;
-  if (Math.hypot(x - 0.66, y - 0.52) <= 0.032) return [...hex('#4f46e5'), 255];
-  if (inRR(x, y, 0.56, 0.44, 0.84, 0.6, 0.05)) return [...hex('#c7d2fe'), 255];
+  if (Math.hypot(x - 0.66, y - 0.52) <= 0.032) return [...hex('#ea580c'), 255];
+  if (inRR(x, y, 0.56, 0.44, 0.84, 0.6, 0.05)) return [...hex('#fed7aa'), 255];
   if (inRR(x, y, 0.22, 0.32, 0.78, 0.72, 0.07)) return [255, 255, 255, 255];
-  if (inRR(x, y, 0.26, 0.26, 0.7, 0.34, 0.04)) return [...hex('#a5b4fc'), 255];
+  if (inRR(x, y, 0.26, 0.26, 0.7, 0.34, 0.04)) return [...hex('#fdba74'), 255];
   // background gradient
   const t = (u + v) / 2;
-  const a = hex('#4f46e5'), b = hex('#7c3aed');
+  const a = hex('#f97316'), b = hex('#c2410c');
   return [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)).concat(255);
 }
 

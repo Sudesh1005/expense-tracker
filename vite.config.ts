@@ -16,7 +16,7 @@ export default defineConfig({
         name: 'Expense Tracker',
         short_name: 'Expenses',
         description: 'Track your expenses. Your data stays in your own Google Drive.',
-        theme_color: '#4f46e5',
+        theme_color: '#ea580c',
         background_color: '#f8fafc',
         display: 'standalone',
         start_url: base,
