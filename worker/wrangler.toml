@@ -4,6 +4,7 @@ name = "expense-reminders"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+preview_urls = false
 
 [vars]
 VAPID_PUBLIC_KEY = "BNIf3jqcXsvHo8394rHV69lBQkLhBgxP0mmwdSv5-ZiAlQOE8C-EIlt9mohuF9il49lSuRhhWXgo3rhVfIelMTw"

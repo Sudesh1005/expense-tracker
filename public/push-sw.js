@@ -28,8 +28,9 @@ self.addEventListener('notificationclick', (event) => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const open = windows.find((w) => w.url.startsWith(scope));
       if (open) {
-        await open.focus();
+        // Message first: focus() can be refused, and the sheet should still open.
         open.postMessage({ type: 'open-add-expense' });
+        await open.focus().catch(() => undefined);
       } else {
         await self.clients.openWindow(scope + '?add=1');
       }
