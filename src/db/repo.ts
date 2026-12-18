@@ -1,3 +1,4 @@
+import { notifyExpenseAdded } from '../reminders/reminders';
 import { markLocalChange } from '../sync/syncEngine';
 import { db, type Expense } from './localDb';
 
@@ -24,6 +25,7 @@ export async function saveExpense(input: {
   };
   await db.expenses.put(record);
   await markLocalChange();
+  if (!existing) notifyExpenseAdded();
 }
 
 export async function deleteExpense(id: string): Promise<void> {

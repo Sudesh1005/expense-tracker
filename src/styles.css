@@ -328,3 +328,23 @@ select option { color: var(--text); }
   .cal-num { font-size: 0.85rem; }
   .cal-amt { font-size: 0.75rem; }
 }
+
+/* Reminders */
+.reminders { display: grid; gap: 10px; }
+.reminders p { margin: 0; }
+.reminders .btn { justify-self: start; }
+.switch { position: relative; display: inline-block; width: 46px; height: 26px; flex: none; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch span {
+  position: absolute; inset: 0; border-radius: 999px; background: var(--border);
+  transition: background 0.15s;
+}
+.switch span::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: transform 0.15s;
+}
+.switch input:checked + span { background: var(--primary); }
+.switch input:checked + span::after { transform: translateX(20px); }
+.switch input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+.switch input:disabled + span { opacity: 0.5; }
+.switch input:disabled { cursor: not-allowed; }

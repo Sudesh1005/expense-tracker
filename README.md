@@ -72,3 +72,18 @@ a privacy policy URL and a verified domain. `drive.appdata` is not a restricted 
 - **Disconnect** (Settings) revokes the token and clears this device. The Drive copy is kept.
 
 Regenerate icons with `npm run icons`.
+
+## Reminder notifications (optional)
+
+`worker/` is a small Cloudflare Worker that sends "add your expenses" push notifications.
+It stores only each device's push subscription and reminder settings (interval, active hours,
+time zone, time of the last added expense) in Workers KV. Expense data never leaves Google Drive.
+
+- Runs every 30 minutes (cron) and notifies devices whose interval is due within their active hours.
+- Skips a reminder if an expense was added in the last 30 minutes.
+- Deployed by `.github/workflows/worker.yml`, which needs:
+  - secret `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers")
+  - secret `VAPID_PRIVATE_KEY` (P-256 private key as JWK JSON)
+  - variable `CLOUDFLARE_ACCOUNT_ID`
+- The app build needs variables `VITE_REMINDER_API` (Worker URL) and `VITE_VAPID_PUBLIC_KEY`.
+- On iPhone, notifications work only after "Add to Home Screen" (iOS 16.4+).

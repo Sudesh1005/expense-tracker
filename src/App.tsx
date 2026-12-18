@@ -12,6 +12,7 @@ import { Dashboard } from './pages/Dashboard';
 import { ExpenseList } from './pages/ExpenseList';
 import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
+import { disableReminders, refreshReminders } from './reminders/reminders';
 import { getSyncStatus, startAutoSync, syncNow } from './sync/syncEngine';
 
 type Phase = 'loading' | 'connect' | 'connecting' | 'ready';
@@ -68,6 +69,7 @@ export default function App() {
   }, [user]);
 
   async function disconnect() {
+    await disableReminders().catch(() => undefined);
     await revokeAccess();
     await clearAllLocalData();
     setUser(null);
@@ -98,6 +100,23 @@ function Shell({
   const sync = useSyncStatus();
   const closeSheet = useCallback(() => setSheet(null), []);
   const edit = (e: Expense) => setSheet({ expense: e });
+
+  // A tapped reminder notification opens the app with ?add=1, or messages an open window.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('add') === '1') {
+      setSheet({ expense: null });
+      params.delete('add');
+      const qs = params.toString();
+      history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash);
+    }
+    refreshReminders();
+    const onMessage = (e: MessageEvent) => {
+      if ((e.data as { type?: string } | null)?.type === 'open-add-expense') setSheet({ expense: null });
+    };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
+  }, []);
 
   const titles: Record<Tab, string> = { home: 'Overview', list: 'Expenses', reports: 'Reports', settings: 'Settings' };
 

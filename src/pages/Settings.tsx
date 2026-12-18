@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { UserInfo } from '../auth/google';
 import { DeleteAllDialog } from '../components/DeleteAllDialog';
+import { ReminderCard } from '../components/ReminderCard';
 import { commitCsvImport, previewCsvImport, type ImportPreview } from '../db/importCsv';
 import { deleteCategory, saveCategory } from '../db/repo';
 import { useCategories, useSyncStatus } from '../hooks/useData';
@@ -65,6 +66,8 @@ export function Settings({
           )}
         </div>
       </section>
+
+      <ReminderCard />
 
       <CategoryManager />
 
