@@ -128,7 +128,7 @@ export function ExpenseList({
       {groups.map(([date, list]) => {
         const day = sums(list);
         return (
-          <section key={date} className="card flush">
+          <section key={date} className="card flush themed">
             <div className="card-head day-head">
               <span>{dateLabel(date)}</span>
               <span className="day-sums">
